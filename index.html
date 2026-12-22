@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Juegos Mágicos - Para Niños</title>
+    <!-- Tipografía redondeada y amigable -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Fredoka', 'Comic Sans MS', sans-serif;
+            background: linear-gradient(135deg, #FFDEE9 0%, #B5FFFC 50%, #FFF3B0 100%);
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            color: #334155;
+        }
+
+        /* Animaciones suaves y divertidas */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            60% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        @keyframes bounce-short {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+        .animate-bounce-short {
+            animation: bounce-short 0.4s ease;
+        }
+
+        /* Botones estilo burbuja / juguete */
+        .btn-toy {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.15), 0 12px 20px rgba(0, 0, 0, 0.1);
+        }
+        .btn-toy:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15), 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Estilos 3D para las cartas del Memorama */
+        .memory-card {
+            perspective: 1000px;
+            cursor: pointer;
+        }
+        .memory-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .memory-card.flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-card-front, .memory-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 5px solid white;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.12);
+        }
+        .memory-card-front {
+            background: linear-gradient(135deg, #60A5FA, #A78BFA);
+            color: white;
+        }
+        .memory-card-back {
+            background: #FFFFFF;
+            transform: rotateY(180deg);
+        }
+        .memory-card.matched .memory-card-back {
+            background: #D1FAE5;
+            border-color: #34D399;
+        }
+
+        /* Sopa de letras */
+        .ws-cell {
+            touch-action: none;
+            transition: transform 0.15s, background-color 0.2s;
+        }
+        .ws-cell.selected {
+            transform: scale(1.1);
+            background-color: #FDE047 !important;
+            border-color: #EAB308 !important;
+            color: #1E293B !important;
+        }
+
+        /* Canvas de Confeti */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Contenedor de conexiones */
+        #match-area {
+            position: relative;
+            touch-action: none;
+        }
+        #match-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .match-item {
+            position: relative;
+            z-index: 20;
+            transition: transform 0.2s, border-color 0.2s, background-color 0.2s;
+        }
+        .match-item.active {
+            transform: scale(1.08);
+            border-color: #3B82F6 !important;
+            box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.35);
+        }
+        .match-item.matched {
+            border-color: #22C55E !important;
+            background-color: #DCFCE7 !important;
+            opacity: 0.95;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Canvas para lluvia de confeti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Barra Superior -->
+    <header class="w-full max-w-4xl flex items-center justify-between mb-4 z-30">
+        <button id="btn-home" onclick="showScreen('menu')" class="btn-toy hidden bg-white text-purple-600 font-bold text-lg sm:text-xl px-4 py-2 sm:px-6 sm:py-3 rounded-full border-4 border-purple-200 flex items-center gap-2">
+            <span>🏠</span> <span class="hidden sm:inline">Menú</span>
+        </button>
+
+        <div id="header-title" class="flex-1 text-center">
+            <h1 class="text-2xl sm:text-4xl font-bold text-purple-700 drop-shadow-sm flex items-center justify-center gap-2">
+                <span>🌈</span> Juegos Mágicos <span>⭐</span>
+            </h1>
+        </div>
+
+        <button id="btn-sound" onclick="toggleSound()" class="btn-toy bg-white text-pink-600 font-bold text-2xl w-12 h-12 sm:w-14 sm:h-14 rounded-full border-4 border-pink-200 flex items-center justify-center" title="Activar/Desactivar sonido">
+            🔊
+        </button>
+    </header>
+
+    <!-- Banner de Mensaje Positivo Flotante -->
+    <div id="praise-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+        <div class="bg-yellow-300 text-purple-800 font-bold text-3xl sm:text-4xl px-8 py-3 rounded-full border-4 border-white shadow-2xl animate-pop">
+            ¡Muy bien! 🌟
+        </div>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="w-full max-w-4xl flex-1 flex flex-col items-center justify-center">
+
+        <!-- 1. MENÚ PRINCIPAL -->
+        <section id="screen-menu" class="w-full flex flex-col items-center justify-center gap-6 animate-pop">
+            <p class="text-xl sm:text-2xl font-semibold text-slate-700 text-center bg-white/70 px-6 py-2 rounded-full shadow-sm">
+                ¿Qué quieres jugar hoy?
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 w-full max-w-3xl">
+                <!-- Botón Memorama -->
+                <button onclick="openMemoryGame()" class="btn-toy bg-gradient-to-b from-pink-400 to-rose-500 text-white rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-3 border-4 border-white">
+                    <span class="text-6xl sm:text-7xl animate-float">🐶</span>
+                    <span class="text-2xl sm:text-3xl font-bold text-center">Ayuda Memoria</span>
+                    <span class="bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Encuentra parejas</span>
+                </button>
+
+                <!-- Botón Sopa de Letras -->
+                <button onclick="openWordSearchGame()" class="btn-toy bg-gradient-to-b from-sky-400 to-blue-500 text-white rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-3 border-4 border-white">
+                    <span class="text-6xl sm:text-7xl animate-float" style="animation-delay: 0.4s;">🔤</span>
+                    <span class="text-2xl sm:text-3xl font-bold text-center">Sopa de Letras</span>
+                    <span class="bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Busca palabras</span>
+                </button>
+
+                <!-- Botón Conexiones -->
+                <button onclick="openMatchGame()" class="btn-toy bg-gradient-to-b from-emerald-400 to-green-500 text-white rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-3 border-4 border-white">
+                    <span class="text-6xl sm:text-7xl animate-float" style="animation-delay: 0.8s;">🐵</span>
+                    <span class="text-2xl sm:text-3xl font-bold text-center">Animales y Comida</span>
+                    <span class="bg-white/25 px-3 py-1 rounded-full text-sm font-semibold">Une con líneas</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. JUEGO: AYUDA MEMORIA (MEMORAMA) -->
+        <section id="screen-memory" class="w-full hidden flex-col items-center gap-4">
+            <div class="flex flex-wrap items-center justify-center gap-3 bg-white/80 px-5 py-2.5 rounded-full shadow-md">
+                <span class="font-bold text-slate-700 text-lg">Cartas:</span>
+                <button id="mem-lvl-6" onclick="startMemory(6)" class="btn-toy bg-pink-500 text-white font-bold px-4 py-1.5 rounded-full text-base border-2 border-white">
+                    Fácil (6)
+                </button>
+                <button id="mem-lvl-8" onclick="startMemory(8)" class="btn-toy bg-purple-400 text-white font-bold px-4 py-1.5 rounded-full text-base border-2 border-white">
+                    Normal (8)
+                </button>
+            </div>
+
+            <!-- Tablero de Cartas -->
+            <div id="memory-grid" class="grid gap-3 sm:gap-5 w-full max-w-2xl p-2 justify-center">
+                <!-- Las cartas se generan con JS -->
+            </div>
+
+            <button onclick="startMemory(currentMemoryCount)" class="btn-toy bg-yellow-400 text-purple-900 font-bold text-xl px-8 py-3 rounded-full border-4 border-white mt-2">
+                🔄 Jugar de nuevo
+            </button>
+        </section>
+
+        <!-- 3. JUEGO: SOPA DE LETRAS INFANTIL -->
+        <section id="screen-wordsearch" class="w-full hidden flex-col items-center gap-4">
+            <!-- Guía de palabras con emojis -->
+            <div id="ws-targets" class="flex flex-wrap items-center justify-center gap-3 w-full max-w-2xl">
+                <!-- Generado con JS -->
+            </div>
+
+            <!-- Cuadrícula 5x5 -->
+            <div class="bg-white/90 p-3 sm:p-5 rounded-3xl border-4 border-white shadow-xl">
+                <div id="ws-grid" class="grid grid-cols-5 gap-2 sm:gap-3">
+                    <!-- Generado con JS -->
+                </div>
+            </div>
+
+            <p class="text-base sm:text-lg font-semibold text-slate-700 bg-white/70 px-4 py-1.5 rounded-full text-center">
+                👆 Toca o arrastra las letras de cada dibujo
+            </p>
+
+            <button onclick="startWordSearch()" class="btn-toy bg-yellow-400 text-purple-900 font-bold text-xl px-8 py-3 rounded-full border-4 border-white">
+                🔄 Otra sopa
+            </button>
+        </section>
+
+        <!-- 4. JUEGO: CONEXIONES ANIMALES Y COMIDA -->
+        <section id="screen-match" class="w-full hidden flex-col items-center gap-4">
+            <p class="text-base sm:text-lg font-semibold text-slate-700 bg-white/80 px-5 py-1.5 rounded-full text-center shadow-sm">
+                Toca o arrastra desde el animal hasta su comida 🍎
+            </p>
+
+            <div id="match-area" class="w-full max-w-2xl bg-white/75 rounded-3xl border-4 border-white shadow-xl p-4 sm:p-6 flex justify-between items-center gap-8 sm:gap-20">
+                <svg id="match-svg"></svg>
+
+                <!-- Columna Izquierda: Animales -->
+                <div id="match-animals" class="flex flex-col gap-4 w-28 sm:w-36"></div>
+
+                <!-- Columna Derecha: Comidas -->
+                <div id="match-foods" class="flex flex-col gap-4 w-28 sm:w-36"></div>
+            </div>
+
+            <button onclick="startMatchGame()" class="btn-toy bg-yellow-400 text-purple-900 font-bold text-xl px-8 py-3 rounded-full border-4 border-white">
+                🔄 Jugar de nuevo
+            </button>
+        </section>
+
+    </main>
+
+    <!-- Modal de Celebración al Ganar -->
+    <div id="win-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-[2.5rem] border-8 border-yellow-300 shadow-2xl p-8 max-w-sm w-full flex flex-col items-center text-center gap-4 animate-pop">
+            <div class="text-7xl animate-bounce">🏆</div>
+            <h2 id="win-title" class="text-4xl font-bold text-purple-700">¡Lo lograste!</h2>
+            <p class="text-xl text-slate-600 font-semibold">¡Eres muy inteligente! 🌟</p>
+            <div class="flex flex-col w-full gap-3 mt-2">
+                <button id="btn-play-again" class="btn-toy bg-gradient-to-r from-emerald-400 to-green-500 text-white font-bold text-2xl py-3 rounded-full border-4 border-white">
+                    🔄 Jugar de nuevo
+                </button>
+                <button onclick="closeWinModal(); showScreen('menu');" class="btn-toy bg-gradient-to-r from-purple-400 to-pink-500 text-white font-bold text-xl py-3 rounded-full border-4 border-white">
+                    🏠 Volver al Menú
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SISTEMA DE SONIDOS (Web Audio API - Sin archivos externos)
+           ========================================================= */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playTone(freq, duration = 0.15, type = 'sine', delay = 0, volume = 0.25) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+
+                gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + delay + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime + delay);
+                osc.stop(ctx.currentTime + delay + duration);
+            } catch (e) { /* Silenciar si no está disponible */ }
+        }
+
+        function playClickSound() {
+            playTone(520, 0.08, 'triangle', 0, 0.2);
+        }
+
+        function playFlipSound() {
+            playTone(400, 0.07, 'sine', 0, 0.15);
+            playTone(600, 0.09, 'sine', 0.05, 0.15);
+        }
+
+        function playSuccessSound() {
+            playTone(523.25, 0.15, 'triangle', 0, 0.25);     // Do
+            playTone(659.25, 0.15, 'triangle', 0.12, 0.25);  // Mi
+            playTone(783.99, 0.28, 'triangle', 0.24, 0.28);  // Sol
+        }
+
+        function playOopsSound() {
+            playTone(300, 0.15, 'sine', 0, 0.15);
+            playTone(250, 0.2, 'sine', 0.12, 0.15);
+        }
+
+        function playWinFanfare() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+            const times = [0, 0.12, 0.24, 0.36, 0.52, 0.64];
+            notes.forEach((n, i) => playTone(n, 0.25, 'triangle', times[i], 0.25));
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playClickSound();
+        }
+
+        /* =========================================================
+           CONFETI ANIMADO Y MENSAJES POSITIVOS
+           ========================================================= */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti(count = 110) {
+            const colors = ['#FF595E', '#FFCA3A', '#8AC926', '#1982C4', '#6A4C93', '#FF99C8'];
+            for (let i = 0; i < count; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: -20 - Math.random() * 100,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: Math.random() * 4 + 3,
+                    speedX: Math.random() * 4 - 2,
+                    rotation: Math.random() * 360,
+                    rotSpeed: Math.random() * 8 - 4
+                });
+            }
+            if (!confettiAnimId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettiParticles.forEach((p, idx) => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rotation += p.rotSpeed;
+
+                cCtx.save();
+                cCtx.translate(p.x, p.y);
+                cCtx.rotate((p.rotation * Math.PI) / 180);
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                cCtx.restore();
+
+                if (p.y > confettiCanvas.height + 30) {
+                    confettiParticles.splice(idx, 1);
+                }
+            });
+
+            if (confettiParticles.length > 0) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiAnimId = null;
+            }
+        }
+
+        const praises = ['¡Muy bien! 🌟', '¡Genial! 🎉', '¡Excelente! ⭐', '¡Bravo! 👏', '¡Súper! 🌈'];
+        let praiseTimeout = null;
+        function showPraise(customText = null) {
+            const banner = document.getElementById('praise-banner');
+            const text = customText || praises[Math.floor(Math.random() * praises.length)];
+            banner.firstElementChild.textContent = text;
+            banner.classList.remove('hidden');
+            clearTimeout(praiseTimeout);
+            praiseTimeout = setTimeout(() => banner.classList.add('hidden'), 1300);
+        }
+
+        function showWinModal(title, onPlayAgain) {
+            playWinFanfare();
+            launchConfetti(140);
+            document.getElementById('win-title').textContent = title;
+            const modal = document.getElementById('win-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const btn = document.getElementById('btn-play-again');
+            btn.onclick = () => {
+                closeWinModal();
+                onPlayAgain();
+            };
+        }
+
+        function closeWinModal() {
+            const modal = document.getElementById('win-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /* =========================================================
+           NAVEGACIÓN ENTRE PANTALLAS
+           ========================================================= */
+        function showScreen(name) {
+            playClickSound();
+            closeWinModal();
+            ['menu', 'memory', 'wordsearch', 'match'].forEach(s => {
+                const el = document.getElementById('screen-' + s);
+                if (s === name) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+
+            const btnHome = document.getElementById('btn-home');
+            const titleEl = document.getElementById('header-title').firstElementChild;
+            if (name === 'menu') {
+                btnHome.classList.add('hidden');
+                titleEl.innerHTML = '<span>🌈</span> Juegos Mágicos <span>⭐</span>';
+            } else {
+                btnHome.classList.remove('hidden');
+                if (name === 'memory') titleEl.innerHTML = '🐶 Ayuda Memoria';
+                if (name === 'wordsearch') titleEl.innerHTML = '🔤 Sopa de Letras';
+                if (name === 'match') titleEl.innerHTML = '🐵 Animales y Comida';
+            }
+        }
+
+        /* =========================================================
+           1. JUEGO: AYUDA MEMORIA (MEMORAMA)
+           ========================================================= */
+        const memoryEmojis = [
+            { id: 'perro', emoji: '🐶' },
+            { id: 'gato', emoji: '🐱' },
+            { id: 'leon', emoji: '🦁' },
+            { id: 'pato', emoji: '🦆' },
+            { id: 'manzana', emoji: '🍎' },
+            { id: 'platano', emoji: '🍌' },
+            { id: 'fresa', emoji: '🍓' },
+            { id: 'rana', emoji: '🐸' }
+        ];
+
+        let currentMemoryCount = 6;
+        let memFlipped = [];
+        let memMatched = 0;
+        let memLock = false;
+
+        function openMemoryGame() {
+            showScreen('memory');
+            startMemory(currentMemoryCount);
+        }
+
+        function shuffle(arr) {
+            return [...arr].sort(() => Math.random() - 0.5);
+        }
+
+        function startMemory(count) {
+            currentMemoryCount = count;
+            memFlipped = [];
+            memMatched = 0;
+            memLock = false;
+
+            // Resaltar nivel activo
+            document.getElementById('mem-lvl-6').className = count === 6
+                ? 'btn-toy bg-pink-500 text-white font-bold px-4 py-1.5 rounded-full text-base border-2 border-white scale-105'
+                : 'btn-toy bg-slate-200 text-slate-600 font-bold px-4 py-1.5 rounded-full text-base border-2 border-white';
+            document.getElementById('mem-lvl-8').className = count === 8
+                ? 'btn-toy bg-purple-500 text-white font-bold px-4 py-1.5 rounded-full text-base border-2 border-white scale-105'
+                : 'btn-toy bg-slate-200 text-slate-600 font-bold px-4 py-1.5 rounded-full text-base border-2 border-white';
+
+            const pairsNeeded = count / 2;
+            const selected = shuffle(memoryEmojis).slice(0, pairsNeeded);
+            const deck = shuffle([...selected, ...selected]);
+
+            const grid = document.getElementById('memory-grid');
+            grid.innerHTML = '';
+            grid.className = count === 6
+                ? 'grid grid-cols-3 gap-3 sm:gap-5 w-full max-w-lg p-2'
+                : 'grid grid-cols-4 gap-2 sm:gap-4 w-full max-w-2xl p-2';
+
+            deck.forEach((item) => {
+                const card = document.createElement('div');
+                card.className = 'memory-card aspect-square w-full';
+                card.dataset.id = item.id;
+
+                card.innerHTML = `
+                    <div class="memory-card-inner">
+                        <div class="memory-card-front">
+                            <span class="text-4xl sm:text-5xl">❓</span>
+                        </div>
+                        <div class="memory-card-back">
+                            <span class="text-5xl sm:text-7xl">${item.emoji}</span>
+                        </div>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => flipCard(card));
+                grid.appendChild(card);
+            });
+        }
+
+        function flipCard(card) {
+            if (memLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+            playFlipSound();
+            card.classList.add('flipped');
+            memFlipped.push(card);
+
+            if (memFlipped.length === 2) {
+                memLock = true;
+                const [c1, c2] = memFlipped;
+                if (c1.dataset.id === c2.dataset.id) {
+                    setTimeout(() => {
+                        c1.classList.add('matched');
+                        c2.classList.add('matched');
+                        playSuccessSound();
+                        showPraise();
+                        memMatched += 2;
+                        memFlipped = [];
+                        memLock = false;
+
+                        if (memMatched === currentMemoryCount) {
+                            setTimeout(() => {
+                                showWinModal('¡Todas las parejas!', () => startMemory(currentMemoryCount));
+                            }, 500);
+                        }
+                    }, 350);
+                } else {
+                    setTimeout(() => {
+                        playOopsSound();
+                        c1.classList.remove('flipped');
+                        c2.classList.remove('flipped');
+                        memFlipped = [];
+                        memLock = false;
+                    }, 900);
+                }
+            }
+        }
+
+        /* =========================================================
+           2. JUEGO: SOPA DE LETRAS INFANTIL (5x5)
+           ========================================================= */
+        const wsWordSets = [
+            [
+                { word: 'SOL', emoji: '☀️', color: '#FDE047' },
+                { word: 'OSO', emoji: '🐻', color: '#FDBA74' },
+                { word: 'UVA', emoji: '🍇', color: '#D8B4FE' }
+            ],
+            [
+                { word: 'PAN', emoji: '🍞', color: '#FCD34D' },
+                { word: 'MAR', emoji: '🌊', color: '#7DD3FC' },
+                { word: 'PEZ', emoji: '🐟', color: '#86EFAC' }
+            ],
+            [
+                { word: 'GATO', emoji: '🐱', color: '#F9A8D4' },
+                { word: 'PATO', emoji: '🦆', color: '#FDE047' },
+                { word: 'FLOR', emoji: '🌸', color: '#C4B5FD' }
+            ]
+        ];
+
+        const WS_SIZE = 5;
+        let wsSetIndex = 0;
+        let wsGridData = [];
+        let wsTargets = [];
+        let wsFoundWords = new Set();
+        let wsSelectedCells = [];
+        let wsIsDragging = false;
+
+        function openWordSearchGame() {
+            showScreen('wordsearch');
+            startWordSearch();
+        }
+
+        function startWordSearch() {
+            const words = wsWordSets[wsSetIndex % wsWordSets.length];
+            wsSetIndex++;
+            wsTargets = words;
+            wsFoundWords = new Set();
+            wsSelectedCells = [];
+
+            // Crear cuadrícula vacía
+            wsGridData = Array.from({ length: WS_SIZE }, () => Array(WS_SIZE).fill(''));
+
+            // Colocar cada palabra en una fila distinta (horizontal para máxima facilidad)
+            const rowsAvailable = shuffle([0, 1, 2, 3, 4]);
+            words.forEach((item, idx) => {
+                const row = rowsAvailable[idx];
+                const maxStart = WS_SIZE - item.word.length;
+                const startCol = Math.floor(Math.random() * (maxStart + 1));
+                for (let c = 0; c < item.word.length; c++) {
+                    wsGridData[row][startCol + c] = item.word[c];
+                }
+            });
+
+            // Rellenar espacios vacíos con letras fáciles
+            const fillerLetters = 'AEIOULMNPSTR';
+            for (let r = 0; r < WS_SIZE; r++) {
+                for (let c = 0; c < WS_SIZE; c++) {
+                    if (!wsGridData[r][c]) {
+                        wsGridData[r][c] = fillerLetters[Math.floor(Math.random() * fillerLetters.length)];
+                    }
+                }
+            }
+
+            renderWordSearch();
+        }
+
+        function renderWordSearch() {
+            // Renderizar objetivos con emojis
+            const targetsEl = document.getElementById('ws-targets');
+            targetsEl.innerHTML = '';
+            wsTargets.forEach(t => {
+                const found = wsFoundWords.has(t.word);
+                const chip = document.createElement('div');
+                chip.id = `ws-chip-${t.word}`;
+                chip.className = `flex items-center gap-2 px-4 py-2 rounded-2xl border-4 border-white shadow-md font-bold text-xl sm:text-2xl transition-all ${found ? 'bg-green-300 text-green-900 scale-95 opacity-80 line-through' : 'bg-white text-slate-700'}`;
+                chip.innerHTML = `<span class="text-3xl sm:text-4xl">${t.emoji}</span> <span>${t.word}</span> ${found ? '<span>✅</span>' : ''}`;
+                targetsEl.appendChild(chip);
+            });
+
+            // Renderizar cuadrícula
+            const gridEl = document.getElementById('ws-grid');
+            gridEl.innerHTML = '';
+            for (let r = 0; r < WS_SIZE; r++) {
+                for (let c = 0; c < WS_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'ws-cell w-12 h-12 sm:w-16 sm:h-16 bg-sky-50 border-4 border-sky-200 rounded-2xl flex items-center justify-center text-2xl sm:text-4xl font-bold text-slate-700 cursor-pointer shadow-sm';
+                    cell.textContent = wsGridData[r][c];
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+
+                    // Soporte táctil y de mouse
+                    cell.addEventListener('pointerdown', (e) => {
+                        e.preventDefault();
+                        wsIsDragging = true;
+                        toggleWsCell(cell);
+                    });
+                    cell.addEventListener('pointerenter', (e) => {
+                        if (wsIsDragging) {
+                            addWsCellIfNotSelected(cell);
+                        }
+                    });
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        // Permitir arrastrar el dedo sobre el grid en pantallas táctiles
+        document.getElementById('ws-grid').addEventListener('pointermove', (e) => {
+            if (!wsIsDragging) return;
+            const elem = document.elementFromPoint(e.clientX, e.clientY);
+            if (elem && elem.classList.contains('ws-cell')) {
+                addWsCellIfNotSelected(elem);
+            }
+        });
+        window.addEventListener('pointerup', () => {
+            wsIsDragging = false;
+        });
+
+        function addWsCellIfNotSelected(cell) {
+            if (!wsSelectedCells.includes(cell)) {
+                playTone(480 + wsSelectedCells.length * 60, 0.06, 'sine', 0, 0.15);
+                cell.classList.add('selected');
+                wsSelectedCells.push(cell);
+                checkWordSearchMatch();
+            }
+        }
+
+        function toggleWsCell(cell) {
+            if (wsSelectedCells.includes(cell)) {
+                cell.classList.remove('selected');
+                wsSelectedCells = wsSelectedCells.filter(c => c !== cell);
+            } else {
+                addWsCellIfNotSelected(cell);
+            }
+        }
+
+        function checkWordSearchMatch() {
+            const currentWord = wsSelectedCells.map(c => c.textContent).join('');
+            const match = wsTargets.find(t => !wsFoundWords.has(t.word) && t.word === currentWord);
+
+            if (match) {
+                wsFoundWords.add(match.word);
+                wsSelectedCells.forEach(cell => {
+                    cell.classList.remove('selected');
+                    cell.style.backgroundColor = match.color;
+                    cell.style.borderColor = '#FFFFFF';
+                    cell.classList.add('animate-bounce-short');
+                });
+                wsSelectedCells = [];
+
+                // Actualizar chip
+                const chip = document.getElementById(`ws-chip-${match.word}`);
+                if (chip) {
+                    chip.className = 'flex items-center gap-2 px-4 py-2 rounded-2xl border-4 border-white shadow-md font-bold text-xl sm:text-2xl bg-green-300 text-green-900 line-through animate-pop';
+                    chip.innerHTML = `<span class="text-3xl sm:text-4xl">${match.emoji}</span> <span>${match.word}</span> <span>✅</span>`;
+                }
+
+                playSuccessSound();
+                showPraise(`¡${match.word}! ${match.emoji}`);
+
+                if (wsFoundWords.size === wsTargets.length) {
+                    setTimeout(() => {
+                        showWinModal('¡Encontraste todas!', startWordSearch);
+                    }, 600);
+                }
+            } else if (wsSelectedCells.length > 4) {
+                // Si tocó demasiadas letras sin coincidencia, limpiamos suavemente
+                setTimeout(() => {
+                    wsSelectedCells.forEach(c => c.classList.remove('selected'));
+                    wsSelectedCells = [];
+                }, 250);
+            }
+        }
+
+        /* =========================================================
+           3. JUEGO: CONEXIONES ANIMALES Y COMIDA
+           ========================================================= */
+        const allPairs = [
+            { id: 'mono', animal: '🐵', food: '🍌', color: '#F59E0B' },
+            { id: 'conejo', animal: '🐰', food: '🥕', color: '#F97316' },
+            { id: 'raton', animal: '🐭', food: '🧀', color: '#EAB308' },
+            { id: 'perro', animal: '🐶', food: '🦴', color: '#3B82F6' },
+            { id: 'abeja', animal: '🐝', food: '🌸', color: '#EC4899' },
+            { id: 'vaca', animal: '🐮', food: '🌿', color: '#10B981' }
+        ];
+
+        let activePairs = [];
+        let matchedPairIds = new Set();
+        let selectedAnimalEl = null;
+        let drawnLines = []; // { animalEl, foodEl, color }
+
+        function openMatchGame() {
+            showScreen('match');
+            startMatchGame();
+        }
+
+        function startMatchGame() {
+            matchedPairIds = new Set();
+            selectedAnimalEl = null;
+            drawnLines = [];
+            document.getElementById('match-svg').innerHTML = '';
+
+            // Elegimos 4 parejas al azar para que sea cómodo en móvil y tablet
+            activePairs = shuffle(allPairs).slice(0, 4);
+            const shuffledFoods = shuffle(activePairs);
+
+            const animalsCol = document.getElementById('match-animals');
+            const foodsCol = document.getElementById('match-foods');
+            animalsCol.innerHTML = '';
+            foodsCol.innerHTML = '';
+
+            activePairs.forEach(pair => {
+                const div = document.createElement('button');
+                div.className = 'match-item bg-white border-4 border-purple-200 rounded-3xl h-20 sm:h-24 flex items-center justify-center text-5xl sm:text-6xl shadow-md';
+                div.textContent = pair.animal;
+                div.dataset.id = pair.id;
+                div.dataset.type = 'animal';
+                div.addEventListener('click', () => handleAnimalClick(div));
+                animalsCol.appendChild(div);
+            });
+
+            shuffledFoods.forEach(pair => {
+                const div = document.createElement('button');
+                div.className = 'match-item bg-white border-4 border-orange-200 rounded-3xl h-20 sm:h-24 flex items-center justify-center text-5xl sm:text-6xl shadow-md';
+                div.textContent = pair.food;
+                div.dataset.id = pair.id;
+                div.dataset.type = 'food';
+                div.addEventListener('click', () => handleFoodClick(div));
+                foodsCol.appendChild(div);
+            });
+        }
+
+        function handleAnimalClick(el) {
+            if (matchedPairIds.has(el.dataset.id)) return;
+            playClickSound();
+            if (selectedAnimalEl) selectedAnimalEl.classList.remove('active');
+            selectedAnimalEl = el;
+            el.classList.add('active');
+        }
+
+        function handleFoodClick(foodEl) {
+            if (!selectedAnimalEl || matchedPairIds.has(foodEl.dataset.id)) return;
+
+            const animalId = selectedAnimalEl.dataset.id;
+            const foodId = foodEl.dataset.id;
+
+            if (animalId === foodId) {
+                const pair = activePairs.find(p => p.id === animalId);
+                matchedPairIds.add(animalId);
+                selectedAnimalEl.classList.remove('active');
+                selectedAnimalEl.classList.add('matched');
+                foodEl.classList.add('matched');
+
+                drawnLines.push({
+                    animalEl: selectedAnimalEl,
+                    foodEl: foodEl,
+                    color: pair.color
+                });
+                redrawMatchLines();
+
+                playSuccessSound();
+                showPraise(`${pair.animal} ❤️ ${pair.food}`);
+                selectedAnimalEl = null;
+
+                if (matchedPairIds.size === activePairs.length) {
+                    setTimeout(() => {
+                        showWinModal('¡Todos comieron!', startMatchGame);
+                    }, 550);
+                }
+            } else {
+                playOopsSound();
+                foodEl.classList.add('animate-shake');
+                setTimeout(() => foodEl.classList.remove('animate-shake'), 380);
+            }
+        }
+
+        function redrawMatchLines() {
+            const svg = document.getElementById('match-svg');
+            const areaRect = document.getElementById('match-area').getBoundingClientRect();
+            svg.innerHTML = '';
+
+            drawnLines.forEach(({ animalEl, foodEl, color }) => {
+                const aRect = animalEl.getBoundingClientRect();
+                const fRect = foodEl.getBoundingClientRect();
+
+                const x1 = aRect.right - areaRect.left - 4;
+                const y1 = aRect.top + aRect.height / 2 - areaRect.top;
+                const x2 = fRect.left - areaRect.left + 4;
+                const y2 = fRect.top + fRect.height / 2 - areaRect.top;
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', x1);
+                line.setAttribute('y1', y1);
+                line.setAttribute('x2', x2);
+                line.setAttribute('y2', y2);
+                line.setAttribute('stroke', color);
+                line.setAttribute('stroke-width', '10');
+                line.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(line);
+
+                // Estrellita en el centro de la línea
+                const star = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                star.setAttribute('x', (x1 + x2) / 2);
+                star.setAttribute('y', (y1 + y2) / 2 + 8);
+                star.setAttribute('text-anchor', 'middle');
+                star.setAttribute('font-size', '24');
+                star.textContent = '⭐';
+                svg.appendChild(star);
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('screen-match').classList.contains('hidden')) {
+                redrawMatchLines();
+            }
+        });
+    </script>
+</body>
+</html>
